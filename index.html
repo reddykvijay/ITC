@@ -1255,7 +1255,7 @@
       { uid: "0410D9931E6180", name: "SHAIK ALTHAF", dept: "Cig TL", status: "Active", phone: "6303016517", grossPay: "", sno: 9 },
       { uid: "04AC09911E6180", name: "AKKI THIRUMAL REDDY", dept: "Stock Incharge", status: "Active", phone: "9966129809", grossPay: "", sno: 10 },
       { uid: "0459D3931E6180", name: "Driver 1", dept: "DRIVER 1 (AP39WF9479)", status: "Active", phone: "", grossPay: "", sno: 11 },
-      { uid: "04174B644E6180", name: "Driver 2", dept: "DRIVER 2 (AP39WF9479)", status: "Active", phone: "", grossPay: "", sno: 12 },
+      { uid: "04174B644E6180", name: "Driver 1", dept: "DRIVER 2 (AP39WF9479)", status: "Active", phone: "", grossPay: "", sno: 12 },
       { uid: "04F2609A1E6180", name: "GUNDLA KUNTA SIVA", dept: "DRIVER 3 (AP39WG5077)", status: "Active", phone: "7981503383", grossPay: "", sno: 13 },
       { uid: "0489FA901E6180", name: "YEDDULA HARI KRISHNA", dept: "DRIVER 4 (AP39WG5077)", status: "Active", phone: "8639613231", grossPay: "", sno: 14 },
       { uid: "04BA83941E6180", name: "CHOPPA SUBBAIAH", dept: "VAN DS", status: "Active", phone: "9642415341", grossPay: "", sno: 15 },
@@ -1830,12 +1830,82 @@
 
     function exportMonthlyCsv() {
       const monthPrefix = document.getElementById("monthlySelectMonth").value || "2026-12";
-      const rows = [["SNo", "Card UID", "Employee Name", "Department", "Phone", "Gross Pay"]];
-      staffRoster.forEach(s => {
-        rows.push([s.sno, s.uid, s.name, s.dept, s.phone, s.grossPay]);
+      const monthLogs = attendanceLogs.filter(l => l.date && l.date.startsWith(monthPrefix));
+      const workingDates = [...new Set(monthLogs.map(l => l.date))].sort();
+
+      const rows = [[
+        "SNo",
+        "Card UID",
+        "Employee Name",
+        "Department",
+        "Tracked Working Days",
+        "Present Days",
+        "Absent Days",
+        "Late Days (>09:00)",
+        "Auto Punch-Outs (7 PM)",
+        "Total Worked Hours",
+        "Avg Hours / Day",
+        "Overtime Hours",
+        "Attendance %",
+        "Gross Pay / Month"
+      ]];
+
+      staffRoster.forEach(emp => {
+        let presentDays = 0;
+        let lateDays = 0;
+        let autoOuts = 0;
+        let totalWorkedSec = 0;
+        let overtimeSec = 0;
+
+        workingDates.forEach(d => {
+          const empDayLogs = monthLogs
+            .filter(l => l.date === d && l.uid === emp.uid)
+            .sort((a, b) => (timeToSec(a.time) || 0) - (timeToSec(b.time) || 0));
+
+          if (empDayLogs.length > 0) {
+            presentDays++;
+            const inLogs = empDayLogs.filter(l => l.type === "IN");
+            const outLogs = empDayLogs.filter(l => l.type === "OUT");
+            const firstInSec = inLogs.length ? timeToSec(inLogs[0].time) : null;
+            const lastOutSec = outLogs.length ? timeToSec(outLogs[outLogs.length - 1].time) : null;
+
+            if (firstInSec !== null && firstInSec > SHIFT_START_SEC) lateDays++;
+            if (outLogs.some(l => (l.remark || "").toLowerCase().includes("auto"))) autoOuts++;
+
+            if (firstInSec !== null && lastOutSec !== null && lastOutSec >= firstInSec) {
+              const dur = lastOutSec - firstInSec;
+              totalWorkedSec += dur;
+              if (dur > STANDARD_SHIFT_HOURS * 3600) {
+                overtimeSec += (dur - STANDARD_SHIFT_HOURS * 3600);
+              }
+            }
+          }
+        });
+
+        const absentDays = Math.max(workingDates.length - presentDays, 0);
+        const avgSec = presentDays > 0 ? Math.round(totalWorkedSec / presentDays) : 0;
+        const attPct = workingDates.length > 0 ? `${Math.round((presentDays / workingDates.length) * 100)}%` : "0%";
+
+        rows.push([
+          emp.sno,
+          emp.uid,
+          emp.name,
+          emp.dept,
+          workingDates.length,
+          presentDays,
+          absentDays,
+          lateDays,
+          autoOuts,
+          formatDuration(totalWorkedSec),
+          formatDuration(avgSec),
+          formatDuration(overtimeSec),
+          attPct,
+          emp.grossPay || ""
+        ]);
       });
-      downloadCsvFile(`ITC_HY5051_Monthly_${monthPrefix}.csv`, rows);
-      showToast(`Exported monthly report for ${monthPrefix}`);
+
+      downloadCsvFile(`ITC_HY5051_Monthly_Summary_${monthPrefix}.csv`, rows);
+      showToast(`Exported monthly attendance summary for ${monthPrefix}`);
     }
 
     function showToast(msg) {
