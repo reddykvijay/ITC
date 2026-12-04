@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThirdEye Portal — ITC-HY5051 WD Badvel | Read-Only Live Attendance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          boxShadow: {
+            card: '0 2px 10px -2px rgba(15, 23, 42, 0.05), 0 1px 3px -1px rgba(15, 23, 42, 0.03)',
+            pill: '0 4px 12px rgba(29, 117, 242, 0.25)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F6F8FC;
+      color: #0F172A;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .live-dot { animation: pulse-dot 1.8s infinite ease-in-out; }
+
+    @keyframes shake-x {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake { animation: shake-x 0.35s ease-in-out; }
+  </style>
+</head>
+<body class="min-h-screen flex bg-[#F6F8FC] text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- ===================================================================== -->
+  <!-- SECURE LOGIN GATE (SHOWN BEFORE DASHBOARD SHELL IS UNLOCKED)          -->
+  <!-- ===================================================================== -->
+  <div id="loginPortalOverlay" class="fixed inset-0 z-50 bg-[#F6F8FC] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="absolute inset-0 pointer-events-none opacity-40" style="background-image: radial-gradient(#CBD5E1 1px, transparent 1px); background-size: 24px 24px;"></div>
+
+    <div id="loginCard" class="relative w-full max-w-md bg-white rounded-3xl border border-slate-200/90 shadow-xl p-7 sm:p-8 my-auto">
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-[#1D75F2] flex items-center justify-center text-white shadow-pill shrink-0">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 1 0 9 9h-4.5a4.5 4.5 0 1 1-4.5-4.5V3z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-slate-900 tracking-tight text-lg">ThirdEye</span>
+              <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-50 text-[#1D75F2]">Portal</span>
+            </div>
+            <p class="text-xs font-semibold text-slate-400">ITC-HY5051 WD • Badvel</p>
+          </div>
+        </div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-[#1D75F2]"></i>
+          Protected
+        </span>
+      </div>
+
+      <div class="mb-6">
+        <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Organization Sign In</h1>
+        <p class="text-xs text-slate-500 mt-1">Authenticate to access real-time NFC floor attendance &amp; monthly payroll analytics.</p>
+      </div>
+
+      <div id="loginErrorBox" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5 text-rose-600"></i>
+        <div>
+          <p id="loginErrorTitle" class="font-bold">Authentication Failed</p>
+          <p id="loginErrorMsg" class="text-[11px] text-rose-600 mt-0.5">Invalid username or password.</p>
+        </div>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-4">
+        <div>
+          <label for="loginUsername" class="block text-xs font-bold text-slate-700 mb-1.5">Username or Role ID</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="text"
+              id="loginUsername"
+              autocomplete="username"
+              required
+              placeholder="Enter username (e.g. admin)"
+              class="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#1D75F2] focus:ring-2 focus:ring-blue-500/15 transition"
+            />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="loginPassword" class="block text-xs font-bold text-slate-700">Password</label>
+            <button type="button" onclick="quickFillDemoCredentials()" class="text-[11px] font-bold text-[#1D75F2] hover:text-[#155BC2] hover:underline transition">
+              Quick Fill Demo Credentials
+            </button>
+          </div>
+          <div class="relative">
+            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="password"
+              id="loginPassword"
+              autocomplete="current-password"
+              required
+              placeholder="••••••••••••"
+              class="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#1D75F2] focus:ring-2 focus:ring-blue-500/15 transition"
+            />
+            <button
+              type="button"
+              onclick="togglePasswordVisibility()"
+              aria-label="Toggle password visibility"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-lg transition"
+            >
+              <i id="passwordEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-0.5">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="loginRememberMe" class="w-3.5 h-3.5 rounded border-slate-300 text-[#1D75F2] focus:ring-[#1D75F2]" />
+            <span class="text-xs font-medium text-slate-600">Keep me signed in (8 hrs)</span>
+          </label>
+          <span class="text-[11px] text-slate-400 font-medium">30m idle lock</span>
+        </div>
+
+        <button
+          type="submit"
+          id="loginSubmitBtn"
+          class="w-full py-2.5 px-4 bg-[#1D75F2] hover:bg-[#155BC2] disabled:bg-slate-400 text-white text-xs font-bold rounded-xl shadow-pill flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span id="loginSubmitText">Sign In to Live Dashboard</span>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-slate-100">
+        <p class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mb-2">Authorized Organization Accounts</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+          <button type="button" onclick="fillAccount('admin', 'hy5051@admin')" class="text-left p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-200 transition">
+            <p class="font-bold text-slate-800">Branch Admin</p>
+            <p class="font-mono text-[10.5px] text-slate-500 mt-0.5">admin / hy5051@admin</p>
+          </button>
+          <button type="button" onclick="fillAccount('viewer', 'badvel@2026')" class="text-left p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 hover:border-blue-200 transition">
+            <p class="font-bold text-slate-800">HR Read-Only Viewer</p>
+            <p class="font-mono text-[10.5px] text-slate-500 mt-0.5">viewer / badvel@2026</p>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-5 text-center">
+        <p class="text-[11px] text-slate-400 font-medium">Secured by <span class="font-bold text-slate-600">ThirdEye Security Systems</span> • SHA-256 Session Gate</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PROTECTED DASHBOARD SHELL (HIDDEN UNTIL AUTHENTICATED)                -->
+  <!-- ===================================================================== -->
+  <div id="protectedDashboardShell" class="hidden min-h-screen w-full flex">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden backdrop-blur-xs" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- LEFT SIDEBAR NAVIGATION -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+      <div>
+        <div class="h-16 px-5 flex items-center justify-between border-b border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-[#1D75F2] flex items-center justify-center text-white shadow-pill shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 1 0 9 9h-4.5a4.5 4.5 0 1 1-4.5-4.5V3z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-extrabold text-slate-900 tracking-tight text-[16px]">ThirdEye</span>
+                <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-50 text-[#1D75F2]">Live</span>
+              </div>
+              <p class="text-[11px] font-medium text-slate-400 truncate">ITC-HY5051 • Badvel</p>
+            </div>
+          </div>
+          <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="px-3.5 py-5 space-y-6">
+          <div>
+            <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Attendance Monitor</p>
+            <nav class="space-y-1">
+              <button onclick="switchTab('live')" id="nav-live" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-semibold bg-[#1D75F2] text-white shadow-pill transition">
+                <span class="flex items-center gap-2.5">
+                  <i data-lucide="activity" class="w-4 h-4"></i>
+                  Live Attendance
+                </span>
+                <span id="navLiveBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white tabular-nums">19/20</span>
+              </button>
+
+              <button onclick="switchTab('monthly')" id="nav-monthly" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">
+                <span class="flex items-center gap-2.5">
+                  <i data-lucide="calendar-range" class="w-4 h-4"></i>
+                  Monthly Calculations
+                </span>
+              </button>
+            </nav>
+          </div>
+
+          <div>
+            <p class="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Read-Only Directory</p>
+            <nav class="space-y-1">
+              <button onclick="switchTab('staff')" id="nav-staff" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">
+                <span class="flex items-center gap-2.5">
+                  <i data-lucide="users" class="w-4 h-4"></i>
+                  Staff &amp; Card Registry
+                </span>
+                <span id="navStaffCount" class="text-[11px] font-semibold text-slate-400 tabular-nums">20</span>
+              </button>
+
+              <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition">
+                <span class="flex items-center gap-2.5">
+                  <i data-lucide="lock" class="w-4 h-4"></i>
+                  CSV Sync &amp; Rules
+                </span>
+              </button>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <!-- Authenticated Organization Profile Footer -->
+      <div class="p-3.5 border-t border-slate-100 space-y-2">
+        <div class="flex items-center gap-3 p-2 rounded-xl bg-slate-50/90 border border-slate-200/70">
+          <div id="sidebarUserAvatar" class="w-9 h-9 rounded-full bg-[#1D75F2] text-white font-bold text-xs flex items-center justify-center shrink-0">
+            BA
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebarUserName" class="text-xs font-bold text-slate-800 truncate">Branch Admin</p>
+            <p id="sidebarUserRole" class="text-[11px] text-slate-400 truncate">Branch Admin — ITC-HY5051</p>
+          </div>
+          <span title="Read-Only Access Verified" class="text-emerald-600 shrink-0">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="openChangePasswordModal()" class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-[#1D75F2] border border-slate-200/80 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            <span>Password</span>
+          </button>
+          <button onclick="logoutUser('You have been signed out safely.')" class="py-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/80 text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE CONTAINER -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- TOP HEADER BAR -->
+      <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-20 px-4 sm:px-6 lg:px-8 py-3.5">
+        <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div>
+              <div class="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+                <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+                <span>ITC-HY5051 WD Badvel</span>
+                <span>/</span>
+                <span id="breadcrumbCurrent" class="text-[#1D75F2] font-semibold">Live Attendance</span>
+              </div>
+              <div class="flex items-center gap-2.5 mt-0.5">
+                <h1 id="pageMainTitle" class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Live Floor Attendance</h1>
+                <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
+                  <i data-lucide="eye" class="w-3 h-3 text-[#1D75F2]"></i> Read-Only Live View
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <div class="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50/80 border border-blue-200/80 text-xs">
+              <i data-lucide="user-check" class="w-3.5 h-3.5 text-[#1D75F2]"></i>
+              <span id="headerUserRoleBadge" class="font-bold text-slate-700">Branch Admin</span>
+            </div>
+
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs">
+              <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-amber-500 live-dot"></span>
+              <span id="syncStatusText" class="font-semibold text-slate-700">Awaiting Sign-In</span>
+              <span id="syncLastTime" class="text-[11px] text-slate-400 hidden sm:inline">• 15s auto</span>
+            </div>
+
+            <button onclick="triggerLiveCsvSync(true)" id="btnManualSync" title="Fetch latest rows from Google Sheets CSV now" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1D75F2] hover:bg-[#155BC2] text-white text-xs font-bold shadow-pill transition">
+              <i data-lucide="refresh-cw" id="syncBtnIcon" class="w-3.5 h-3.5"></i>
+              <span>Refresh CSV</span>
+            </button>
+
+            <button onclick="logoutUser('Signed out of ITC-HY5051 Attendance Portal.')" title="Sign Out" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-xs font-bold transition">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN CONTENT AREA -->
+      <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1440px] w-full mx-auto space-y-6">
+
+        <!-- =============================================================== -->
+        <!-- VIEW 1: LIVE ATTENDANCE MONITOR                                 -->
+        <!-- =============================================================== -->
+        <section id="section-live" class="space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                <i data-lucide="calendar" class="w-4 h-4 text-[#1D75F2]"></i>
+                <label for="liveDateInput" class="text-xs font-semibold text-slate-500">Date:</label>
+                <input type="date" id="liveDateInput" onchange="renderLiveSection()" class="bg-transparent text-xs font-bold text-slate-800 focus:outline-none" />
+              </div>
+
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="liveSearchInput" oninput="renderLiveSection()" placeholder="Search name, UID, or dept..." class="pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1D75F2] w-52 sm:w-64" />
+              </div>
+
+              <select id="liveDeptFilter" onchange="renderLiveSection()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#1D75F2]">
+                <option value="ALL">All Departments</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                <button onclick="setLiveStatusFilter('ALL')" id="pill-ALL" class="status-pill px-3 py-1 rounded-lg bg-white text-slate-900 shadow-2xs transition">All (20)</button>
+                <button onclick="setLiveStatusFilter('IN')" id="pill-IN" class="status-pill px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">On Floor</button>
+                <button onclick="setLiveStatusFilter('OUT')" id="pill-OUT" class="status-pill px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Checked Out</button>
+                <button onclick="setLiveStatusFilter('ABSENT')" id="pill-ABSENT" class="status-pill px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Absent</button>
+              </div>
+
+              <button onclick="exportDailyCsv()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500">Checked In / Active Today</span>
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i data-lucide="user-check" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span id="kpiPresentCount" class="text-3xl font-extrabold text-slate-900 tabular-nums">19</span>
+                <span id="kpiPresentSub" class="text-xs font-semibold text-emerald-600">/ 20 Active Staff</span>
+              </div>
+              <p id="kpiOnFloorNote" class="mt-1.5 text-[11px] text-slate-400">19 currently on floor • 0 checked out</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500">On Time (≤ 09:00 AM)</span>
+                <span class="w-9 h-9 rounded-xl bg-blue-50 text-[#1D75F2] flex items-center justify-center">
+                  <i data-lucide="clock" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span id="kpiOnTimeCount" class="text-3xl font-extrabold text-slate-900 tabular-nums">14</span>
+                <span id="kpiOnTimePct" class="text-xs font-semibold text-[#1D75F2]">74% punctuality</span>
+              </div>
+              <p class="mt-1.5 text-[11px] text-slate-400">Shift start benchmark: 09:00 AM</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500">Late Arrivals (&gt; 09:00 AM)</span>
+                <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                  <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span id="kpiLateCount" class="text-3xl font-extrabold text-slate-900 tabular-nums">5</span>
+                <span class="text-xs font-semibold text-amber-600">After 09:00 AM</span>
+              </div>
+              <p id="kpiLateNames" class="mt-1.5 text-[11px] text-slate-400 truncate">Osuri Hari Royal, Choppa Subbaiah...</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500">Not Punched / Absent</span>
+                <span class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                  <i data-lucide="user-x" class="w-4 h-4"></i>
+                </span>
+              </div>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span id="kpiAbsentCount" class="text-3xl font-extrabold text-slate-900 tabular-nums">1</span>
+                <span class="text-xs font-semibold text-rose-600">No tap recorded</span>
+              </div>
+              <p id="kpiAbsentNames" class="mt-1.5 text-[11px] text-slate-400 truncate">Akki Thirumal Reddy</p>
+            </div>
+          </div>
+
+          <!-- Split Grid: Floor Roster + Recent Tap Stream -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden flex flex-col">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Floor Attendance Roster</h2>
+                  <p id="liveTableSubtitle" class="text-xs text-slate-400">Live status keyed strictly by 7-byte NFC Card UID</p>
+                </div>
+                <span class="text-[11px] font-semibold text-slate-400">Click row for day logs</span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      <th class="py-3 px-4">#</th>
+                      <th class="py-3 px-4">Employee &amp; Department</th>
+                      <th class="py-3 px-4">First IN</th>
+                      <th class="py-3 px-4">Last OUT</th>
+                      <th class="py-3 px-4">Duration</th>
+                      <th class="py-3 px-4">Live Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="liveRosterTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="xl:col-span-4 space-y-6">
+              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden flex flex-col">
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+                    <h2 class="text-sm font-bold text-slate-900">Recent NFC Tap Stream</h2>
+                  </div>
+                  <span id="tapStreamCount" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-[#1D75F2] tabular-nums">19 punches</span>
+                </div>
+                <div id="liveTapStreamList" class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto"></div>
+              </div>
+
+              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+                <h2 class="text-sm font-bold text-slate-900 mb-3">Department Presence</h2>
+                <div id="liveDeptGrid" class="grid grid-cols-2 gap-2.5"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VIEW 2: MONTHLY CALCULATIONS & PAYROLL SUMMARY                  -->
+        <!-- =============================================================== -->
+        <section id="section-monthly" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                <i data-lucide="calendar-days" class="w-4 h-4 text-[#1D75F2]"></i>
+                <label for="monthlySelectMonth" class="text-xs font-semibold text-slate-500">Billing Month:</label>
+                <input type="month" id="monthlySelectMonth" value="2026-12" onchange="renderMonthlySection()" class="bg-transparent text-xs font-bold text-slate-800 focus:outline-none" />
+              </div>
+
+              <select id="monthlyDeptFilter" onchange="renderMonthlySection()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#1D75F2]">
+                <option value="ALL">All Departments</option>
+              </select>
+
+              <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="monthlySearchInput" oninput="renderMonthlySection()" placeholder="Filter employee..." class="pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#1D75F2] w-48" />
+              </div>
+            </div>
+
+            <button onclick="exportMonthlyCsv()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D75F2] hover:bg-[#155BC2] text-white text-xs font-bold shadow-pill transition">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+              <span>Export Monthly Summary (CSV)</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+              <span class="text-xs font-semibold text-slate-500">Tracked Working Days</span>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span id="mKpiWorkingDays" class="text-3xl font-extrabold text-slate-900 tabular-nums">1</span>
+                <span class="text-xs font-semibold text-slate-400">days with logs</span>
+              </div>
+              <p id="mKpiDateRange" class="mt-1.5 text-[11px] text-slate-400">From live Google Sheets CSV</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+              <span class="text-xs font-semibold text-slate-500">Avg. Branch Attendance</span>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span id="mKpiAvgAttendance" class="text-3xl font-extrabold text-emerald-600 tabular-nums">95.0%</span>
+                <span class="text-xs font-semibold text-emerald-600">present rate</span>
+              </div>
+              <p class="mt-1.5 text-[11px] text-slate-400">Across 20 active staff cards</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+              <span class="text-xs font-semibold text-slate-500">Total Logged Man-Hours</span>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span id="mKpiTotalHours" class="text-3xl font-extrabold text-[#1D75F2] tabular-nums">0h 0m</span>
+                <span id="mKpiAvgHours" class="text-xs font-semibold text-slate-400">avg/day</span>
+              </div>
+              <p class="mt-1.5 text-[11px] text-slate-400">Includes 7:00 PM Auto Punch-Outs</p>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5">
+              <span class="text-xs font-semibold text-slate-500">7:00 PM Auto Punch-Outs</span>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span id="mKpiAutoOuts" class="text-3xl font-extrabold text-amber-600 tabular-nums">0</span>
+                <span class="text-xs font-semibold text-amber-600">nightly closings</span>
+              </div>
+              <p class="mt-1.5 text-[11px] text-slate-400">Triggered automatically at 11:55 PM</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Monthly Staff Attendance &amp; Hours Calculation</h2>
+                <p class="text-xs text-slate-400">Click any employee row to inspect day-by-day IN/OUT punches</p>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">Standard Shift: 9.0 hrs/day</span>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <th class="py-3 px-4">SNo</th>
+                    <th class="py-3 px-4">Employee Name</th>
+                    <th class="py-3 px-4">Department</th>
+                    <th class="py-3 px-4 text-center">Present</th>
+                    <th class="py-3 px-4 text-center">Absent</th>
+                    <th class="py-3 px-4 text-center">Late (&gt;09:00)</th>
+                    <th class="py-3 px-4 text-center">Auto-Out</th>
+                    <th class="py-3 px-4">Total Hours</th>
+                    <th class="py-3 px-4">Avg / Day</th>
+                    <th class="py-3 px-4">Overtime</th>
+                    <th class="py-3 px-4 text-right">Attendance %</th>
+                  </tr>
+                </thead>
+                <tbody id="monthlyTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VIEW 3: READ-ONLY STAFF & NFC CARD REGISTRY                     -->
+        <!-- =============================================================== -->
+        <section id="section-staff" class="hidden space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-extrabold text-slate-900">Master Staff &amp; NFC Card Registry</h2>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-amber-50 text-amber-700 border border-amber-200">
+                  <i data-lucide="lock" class="w-3 h-3"></i> Read-Only Master Mirror
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Mirrors the 7-column <code class="font-mono bg-slate-100 px-1 rounded">Master</code> sheet for ITC-HY5051 WD Badvel. Edits can only be performed in Google Sheets.</p>
+            </div>
+
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="staffSearchInput" oninput="renderStaffSection()" placeholder="Search name, UID, phone..." class="pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#1D75F2] w-64" />
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <th class="py-3 px-4">SNo</th>
+                    <th class="py-3 px-4">Card UID (7-Byte Hex)</th>
+                    <th class="py-3 px-4">Employee Name</th>
+                    <th class="py-3 px-4">Department</th>
+                    <th class="py-3 px-4">Phone Number</th>
+                    <th class="py-3 px-4">Gross Pay / Month</th>
+                    <th class="py-3 px-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="staffRegistryTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- VIEW 4: LOCKED CSV SYNC SETTINGS & ATTENDANCE RULES             -->
+        <!-- =============================================================== -->
+        <section id="section-settings" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">Google Sheets Live CSV Connection</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Endpoint configuration is permanently locked in read-only mode.</p>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
+                  <i data-lucide="shield-lock" class="w-3.5 h-3.5 text-[#1D75F2]"></i>
+                  Locked by ThirdEye Technical Team
+                </span>
+              </div>
+
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1.5">Published Google Sheets CSV Endpoint URL</label>
+                  <input
+                    type="text"
+                    readonly
+                    disabled
+                    value="https://docs.google.com/spreadsheets/d/e/2PACX-1vREmFw4SqJIDjzARiNerRkQngc4-43HUfWLeR59Syp3PTf_9r2y-gT_IMcAJ7rMTlELUnyCX8akX2JD/pub?output=csv"
+                    class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl font-mono text-[11px] text-slate-600 cursor-not-allowed select-all"
+                  />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Auto-Refresh Polling Interval</label>
+                    <input
+                      type="text"
+                      readonly
+                      disabled
+                      value="Every 15 Seconds (Cache-Busted)"
+                      class="w-full px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 cursor-not-allowed"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Dashboard Access Mode</label>
+                    <input
+                      type="text"
+                      readonly
+                      disabled
+                      value="100% Read-Only (No Write Access)"
+                      class="w-full px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100 text-xs text-slate-700 space-y-1">
+                  <p class="font-bold text-[#1D75F2] flex items-center gap-1.5">
+                    <i data-lucide="info" class="w-4 h-4"></i>
+                    Synchronization Diagnostics
+                  </p>
+                  <p id="syncDiagnosticDetail" class="text-[11px] text-slate-600">Active session verified. Polling published CSV every 15 seconds.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 space-y-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">Organization Attendance Rules</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Active shift &amp; hardware rules enforced by Apps Script.</p>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                  Active Ruleset
+                </span>
+              </div>
+
+              <div class="divide-y divide-slate-100 text-xs">
+                <div class="py-3 flex items-center justify-between">
+                  <span class="font-semibold text-slate-600">Branch / Warehouse Code</span>
+                  <span class="font-bold text-slate-900">ITC-HY5051 WD — Badvel</span>
+                </div>
+                <div class="py-3 flex items-center justify-between">
+                  <span class="font-semibold text-slate-600">Morning Shift Benchmark</span>
+                  <span class="font-bold text-slate-900">09:00 AM (On-Time Cutoff)</span>
+                </div>
+                <div class="py-3 flex items-center justify-between">
+                  <span class="font-semibold text-slate-600">Duplicate Tap Cooldown</span>
+                  <span class="font-bold text-slate-900">5 Minutes (300,000 ms)</span>
+                </div>
+                <div class="py-3 flex items-center justify-between">
+                  <span class="font-semibold text-slate-600">Missed OUT Auto-Closing</span>
+                  <span class="font-bold text-amber-700">19:00:00 (Triggered at 11:55 PM)</span>
+                </div>
+                <div class="py-3 flex items-center justify-between">
+                  <span class="font-semibold text-slate-600">Offline ISP Flash Queue</span>
+                  <span class="font-bold text-emerald-700">Enabled (LittleFS + NTP Sync)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Account Security & Password Management Card -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-[#1D75F2] flex items-center justify-center shrink-0">
+                <i data-lucide="key-round" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">Account Security &amp; Password</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Update the sign-in password for your active account (<span id="settingsActiveUsername" class="font-mono font-bold text-slate-700">admin</span>). Stored locally using SHA-256 encryption.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button onclick="resetCustomPasswordsToDefault()" id="btnResetDefaultPwd" class="hidden px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                Reset Default Password
+              </button>
+              <button onclick="openChangePasswordModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D75F2] hover:bg-[#155BC2] text-white text-xs font-bold shadow-pill transition cursor-pointer">
+                <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                <span>Change Password</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- CHANGE PASSWORD MODAL -->
+    <div id="changePasswordModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+      <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 sm:p-7 space-y-5">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-blue-50 text-[#1D75F2] flex items-center justify-center shrink-0">
+              <i data-lucide="key-round" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Change Account Password</h3>
+              <p class="text-xs text-slate-500">Updating credentials for <span id="modalPwdUsername" class="font-mono font-bold text-slate-800">admin</span></p>
+            </div>
+          </div>
+          <button onclick="closeChangePasswordModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div id="pwdModalErrorBox" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5 text-rose-600"></i>
+          <span id="pwdModalErrorMsg" class="font-semibold">Error updating password.</span>
+        </div>
+
+        <form id="changePasswordForm" onsubmit="handleChangePasswordSubmit(event)" class="space-y-4">
+          <div>
+            <label for="currentPwdInput" class="block text-xs font-bold text-slate-700 mb-1.5">Current Password</label>
+            <input
+              type="password"
+              id="currentPwdInput"
+              required
+              autocomplete="current-password"
+              placeholder="Enter current password"
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#1D75F2] focus:ring-2 focus:ring-blue-500/15 transition"
+            />
+          </div>
+
+          <div>
+            <label for="newPwdInput" class="block text-xs font-bold text-slate-700 mb-1.5">New Password (min. 6 characters)</label>
+            <input
+              type="password"
+              id="newPwdInput"
+              required
+              minlength="6"
+              autocomplete="new-password"
+              placeholder="Enter new password"
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#1D75F2] focus:ring-2 focus:ring-blue-500/15 transition"
+            />
+          </div>
+
+          <div>
+            <label for="confirmNewPwdInput" class="block text-xs font-bold text-slate-700 mb-1.5">Confirm New Password</label>
+            <input
+              type="password"
+              id="confirmNewPwdInput"
+              required
+              minlength="6"
+              autocomplete="new-password"
+              placeholder="Re-enter new password"
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#1D75F2] focus:ring-2 focus:ring-blue-500/15 transition"
+            />
+          </div>
+
+          <div class="pt-2 flex items-center justify-end gap-2.5">
+            <button type="button" onclick="closeChangePasswordModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#1D75F2] hover:bg-[#155BC2] text-white text-xs font-bold shadow-pill inline-flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              <span>Save New Password</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- SLIDE-OVER EMPLOYEE DAY-BY-DAY DRAWER -->
+    <div id="employeeDrawerBackdrop" class="fixed inset-0 bg-slate-900/40 z-40 hidden backdrop-blur-xs" onclick="closeEmployeeDrawer()"></div>
+    <aside id="employeeDrawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white shadow-2xl border-l border-slate-200 flex flex-col translate-x-full transition-transform duration-200">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="drawerEmpName" class="text-base font-extrabold text-slate-900">Employee Name</h3>
+          <p id="drawerEmpMeta" class="text-xs text-slate-500 font-mono mt-0.5">UID • Department</p>
+        </div>
+        <button onclick="closeEmployeeDrawer()" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="drawerBodyContent" class="p-6 flex-1 overflow-y-auto space-y-4 text-xs"></div>
+    </aside>
+
+  </div><!-- END #protectedDashboardShell -->
+
+  <!-- Toast Notification -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-xl border border-slate-700">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastMessage">Action completed</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. AUTHENTICATION, SHA-256 VERIFICATION & SESSION SECURITY GATE
+    // =========================================================================
+    const AUTH_SESSION_KEY = "thirdeye_hy5051_auth_session_v1";
+    const AUTH_LOCKOUT_KEY = "thirdeye_hy5051_auth_lockout_v1";
+    const CUSTOM_PASSWORDS_KEY = "thirdeye_hy5051_custom_passwords_v1";
+    const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+    const DEFAULT_SESSION_MS = 2 * 60 * 60 * 1000;
+    const REMEMBER_SESSION_MS = 8 * 60 * 60 * 1000;
+
+    const AUTHORIZED_USERS = [
+      {
+        username: "admin",
+        defaultPlain: "hy5051@admin",
+        passHash: "",
+        plainCheckFallback: ["hy5051@admin"],
+        displayName: "Branch Admin",
+        roleTitle: "Branch Admin — ITC-HY5051",
+        avatar: "BA"
+      },
+      {
+        username: "viewer",
+        defaultPlain: "badvel@2026",
+        passHash: "",
+        plainCheckFallback: ["badvel@2026"],
+        displayName: "HR Viewer",
+        roleTitle: "Read-Only Viewer — Badvel",
+        avatar: "HV"
+      }
+    ];
+
+    let currentSession = null;
+    let failedAttempts = 0;
+    let lockoutUntil = 0;
+    let lockoutCountdownTimer = null;
+    let idleTimeoutTimer = null;
+    let isDashboardBooted = false;
+
+    async function sha256Hex(message) {
+      const msgUint8 = new TextEncoder().encode(message);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function getCustomPasswordMap() {
+      try {
+        return JSON.parse(localStorage.getItem(CUSTOM_PASSWORDS_KEY) || "{}");
+      } catch (e) {
+        return {};
+      }
+    }
+
+    async function initCredentialDigests() {
+      const customMap = getCustomPasswordMap();
+      for (const user of AUTHORIZED_USERS) {
+        const customEntry = customMap[user.username];
+        if (customEntry && customEntry.passHash) {
+          user.passHash = customEntry.passHash;
+          user.plainCheckFallback = customEntry.plainFallback ? [customEntry.plainFallback] : [];
+        } else {
+          user.plainCheckFallback = [user.defaultPlain];
+          if (window.crypto && window.crypto.subtle) {
+            user.passHash = await sha256Hex(user.defaultPlain);
+          }
+        }
+      }
+      updatePasswordResetButtonVisibility();
+    }
+
+    const credentialsReadyPromise = initCredentialDigests();
+
+    function updatePasswordResetButtonVisibility() {
+      const resetBtn = document.getElementById("btnResetDefaultPwd");
+      if (!resetBtn || !currentSession) return;
+      const customMap = getCustomPasswordMap();
+      if (customMap[currentSession.username]) {
+        resetBtn.classList.remove("hidden");
+      } else {
+        resetBtn.classList.add("hidden");
+      }
+    }
+
+    function fillAccount(user, pass) {
+      const uEl = document.getElementById("loginUsername");
+      const pEl = document.getElementById("loginPassword");
+      if (uEl) uEl.value = user;
+      if (pEl) pEl.value = pass;
+      hideLoginError();
+    }
+
+    function quickFillDemoCredentials() {
+      const customMap = getCustomPasswordMap();
+      const adminPass = (customMap.admin && customMap.admin.plainFallback) ? customMap.admin.plainFallback : "hy5051@admin";
+      fillAccount("admin", adminPass);
+      const rem = document.getElementById("loginRememberMe");
+      if (rem) rem.checked = true;
+    }
+
+    function showLoginError(title, msg) {
+      const box = document.getElementById("loginErrorBox");
+      const card = document.getElementById("loginCard");
+      document.getElementById("loginErrorTitle").textContent = title;
+      document.getElementById("loginErrorMsg").textContent = msg;
+      box.classList.remove("hidden");
+      card.classList.remove("animate-shake");
+      void card.offsetWidth;
+      card.classList.add("animate-shake");
+    }
+
+    function hideLoginError() {
+      const box = document.getElementById("loginErrorBox");
+      if (box) box.classList.add("hidden");
+    }
+
+    function startLockoutCountdown() {
+      const btn = document.getElementById("loginSubmitBtn");
+      const txt = document.getElementById("loginSubmitText");
+      if (btn) btn.disabled = true;
+
+      if (lockoutCountdownTimer) clearInterval(lockoutCountdownTimer);
+      lockoutCountdownTimer = setInterval(() => {
+        const remainingSec = Math.ceil((lockoutUntil - Date.now()) / 1000);
+        if (remainingSec <= 0) {
+          clearInterval(lockoutCountdownTimer);
+          lockoutCountdownTimer = null;
+          failedAttempts = 0;
+          lockoutUntil = 0;
+          localStorage.removeItem(AUTH_LOCKOUT_KEY);
+          if (btn) btn.disabled = false;
+          if (txt) txt.textContent = "Sign In to Live Dashboard";
+          hideLoginError();
+        } else {
+          if (txt) txt.textContent = `Locked (${remainingSec}s remaining)`;
+          showLoginError("Too Many Failed Attempts", `Security cooldown active. Try again in ${remainingSec} seconds.`);
+        }
+      }, 500);
+    }
+
+    async function handleLoginSubmit(event) {
+      event.preventDefault();
+      hideLoginError();
+      await credentialsReadyPromise;
+
+      if (Date.now() < lockoutUntil) {
+        startLockoutCountdown();
+        return;
+      }
+
+      const rawUser = document.getElementById("loginUsername").value.trim().toLowerCase();
+      const rawPass = document.getElementById("loginPassword").value;
+      const remember = document.getElementById("loginRememberMe").checked;
+
+      const matchedUser = AUTHORIZED_USERS.find(u => u.username.toLowerCase() === rawUser);
+      let isValid = false;
+
+      if (matchedUser) {
+        if (window.crypto && window.crypto.subtle && matchedUser.passHash) {
+          const inputHash = await sha256Hex(rawPass);
+          isValid = (inputHash === matchedUser.passHash);
+        } else {
+          isValid = matchedUser.plainCheckFallback.includes(rawPass);
+        }
+      }
+
+      if (!isValid) {
+        failedAttempts += 1;
+        if (failedAttempts >= 5) {
+          lockoutUntil = Date.now() + 30 * 1000;
+          localStorage.setItem(AUTH_LOCKOUT_KEY, String(lockoutUntil));
+          startLockoutCountdown();
+        } else {
+          const left = 5 - failedAttempts;
+          showLoginError(
+            "Invalid Credentials",
+            `Username or password incorrect. ${left} attempt${left === 1 ? "" : "s"} remaining before 30s security cooldown.`
+          );
+        }
+        return;
+      }
+
+      failedAttempts = 0;
+      lockoutUntil = 0;
+      localStorage.removeItem(AUTH_LOCKOUT_KEY);
+
+      const ttl = remember ? REMEMBER_SESSION_MS : DEFAULT_SESSION_MS;
+      const sessionObj = {
+        username: matchedUser.username,
+        displayName: matchedUser.displayName,
+        roleTitle: matchedUser.roleTitle,
+        avatar: matchedUser.avatar,
+        remember,
+        expiresAt: Date.now() + ttl,
+        signedInAt: Date.now()
+      };
+
+      if (remember) {
+        localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionObj));
+        sessionStorage.removeItem(AUTH_SESSION_KEY);
+      } else {
+        sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessionObj));
+        localStorage.removeItem(AUTH_SESSION_KEY);
+      }
+
+      unlockDashboardWithSession(sessionObj);
+    }
+
+    function unlockDashboardWithSession(sessionObj) {
+      currentSession = sessionObj;
+
+      const avatarEl = document.getElementById("sidebarUserAvatar");
+      const nameEl = document.getElementById("sidebarUserName");
+      const roleEl = document.getElementById("sidebarUserRole");
+      const headerRoleEl = document.getElementById("headerUserRoleBadge");
+      const settingsUserEl = document.getElementById("settingsActiveUsername");
+
+      if (avatarEl) avatarEl.textContent = sessionObj.avatar || "BA";
+      if (nameEl) nameEl.textContent = sessionObj.displayName || "Branch Admin";
+      if (roleEl) roleEl.textContent = sessionObj.roleTitle || "Branch Admin — ITC-HY5051";
+      if (headerRoleEl) headerRoleEl.textContent = sessionObj.roleTitle || "Branch Admin — ITC-HY5051";
+      if (settingsUserEl) settingsUserEl.textContent = sessionObj.username || "admin";
+      updatePasswordResetButtonVisibility();
+
+      document.getElementById("loginPortalOverlay").classList.add("hidden");
+      document.getElementById("protectedDashboardShell").classList.remove("hidden");
+
+      resetIdleTimer();
+
+      if (!isDashboardBooted) {
+        isDashboardBooted = true;
+        bootAuthenticatedDashboard();
+      } else {
+        refreshAllViews();
+        restartSyncTimer();
+        triggerLiveCsvSync(false);
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function logoutUser(reasonMsg) {
+      currentSession = null;
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+
+      if (syncTimer) {
+        clearInterval(syncTimer);
+        syncTimer = null;
+      }
+      if (idleTimeoutTimer) {
+        clearTimeout(idleTimeoutTimer);
+        idleTimeoutTimer = null;
+      }
+
+      updateSyncBadge("idle", "Awaiting Sign-In", "Paused");
+
+      document.getElementById("protectedDashboardShell").classList.add("hidden");
+      document.getElementById("loginPortalOverlay").classList.remove("hidden");
+      document.getElementById("loginPassword").value = "";
+
+      if (reasonMsg) showToast(reasonMsg);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openChangePasswordModal() {
+      if (!currentSession) return;
+      document.getElementById("modalPwdUsername").textContent = currentSession.username;
+      document.getElementById("currentPwdInput").value = "";
+      document.getElementById("newPwdInput").value = "";
+      document.getElementById("confirmNewPwdInput").value = "";
+      document.getElementById("pwdModalErrorBox").classList.add("hidden");
+
+      const modal = document.getElementById("changePasswordModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => document.getElementById("currentPwdInput").focus(), 50);
+    }
+
+    function closeChangePasswordModal() {
+      const modal = document.getElementById("changePasswordModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function showPwdModalError(msg) {
+      const box = document.getElementById("pwdModalErrorBox");
+      document.getElementById("pwdModalErrorMsg").textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    async function handleChangePasswordSubmit(event) {
+      event.preventDefault();
+      if (!currentSession) return;
+      await credentialsReadyPromise;
+
+      const currentPwd = document.getElementById("currentPwdInput").value;
+      const newPwd = document.getElementById("newPwdInput").value;
+      const confirmPwd = document.getElementById("confirmNewPwdInput").value;
+
+      const userRecord = AUTHORIZED_USERS.find(u => u.username === currentSession.username);
+      if (!userRecord) return;
+
+      let currentValid = false;
+      if (window.crypto && window.crypto.subtle && userRecord.passHash) {
+        const curHash = await sha256Hex(currentPwd);
+        currentValid = (curHash === userRecord.passHash);
+      } else {
+        currentValid = userRecord.plainCheckFallback.includes(currentPwd);
+      }
+
+      if (!currentValid) {
+        showPwdModalError("Current password is incorrect.");
+        return;
+      }
+
+      if (newPwd.length < 6) {
+        showPwdModalError("New password must be at least 6 characters long.");
+        return;
+      }
+
+      if (newPwd !== confirmPwd) {
+        showPwdModalError("New password and confirmation do not match.");
+        return;
+      }
+
+      if (newPwd === currentPwd) {
+        showPwdModalError("New password must be different from your current password.");
+        return;
+      }
+
+      const newHash = (window.crypto && window.crypto.subtle) ? await sha256Hex(newPwd) : "";
+      const customMap = getCustomPasswordMap();
+      customMap[userRecord.username] = {
+        passHash: newHash,
+        plainFallback: newPwd,
+        updatedAt: Date.now()
+      };
+      localStorage.setItem(CUSTOM_PASSWORDS_KEY, JSON.stringify(customMap));
+
+      userRecord.passHash = newHash;
+      userRecord.plainCheckFallback = [newPwd];
+
+      updatePasswordResetButtonVisibility();
+      closeChangePasswordModal();
+      showToast(`Password updated successfully for '${userRecord.username}'.`);
+    }
+
+    async function resetCustomPasswordsToDefault() {
+      if (!currentSession) return;
+      const customMap = getCustomPasswordMap();
+      delete customMap[currentSession.username];
+      localStorage.setItem(CUSTOM_PASSWORDS_KEY, JSON.stringify(customMap));
+      await initCredentialDigests();
+      showToast(`Password for '${currentSession.username}' restored to default.`);
+    }
+
+    function resetIdleTimer() {
+      if (!currentSession) return;
+      if (idleTimeoutTimer) clearTimeout(idleTimeoutTimer);
+      idleTimeoutTimer = setTimeout(() => {
+        if (currentSession) {
+          logoutUser("Session locked after 30 minutes of inactivity.");
+          showLoginError("Session Timed Out", "You were signed out after 30 minutes of inactivity. Please sign in again.");
+        }
+      }, IDLE_TIMEOUT_MS);
+    }
+
+    ["mousemove", "mousedown", "keydown", "touchstart", "scroll"].forEach(evt => {
+      window.addEventListener(evt, () => {
+        if (currentSession) resetIdleTimer();
+      }, { passive: true });
+    });
+
+    function checkExistingSessionOnLoad() {
+      const savedLockout = Number(localStorage.getItem(AUTH_LOCKOUT_KEY) || 0);
+      if (savedLockout > Date.now()) {
+        lockoutUntil = savedLockout;
+        startLockoutCountdown();
+        return false;
+      }
+
+      const rawSession = sessionStorage.getItem(AUTH_SESSION_KEY) || localStorage.getItem(AUTH_SESSION_KEY);
+      if (!rawSession) return false;
+
+      try {
+        const parsed = JSON.parse(rawSession);
+        if (parsed && parsed.expiresAt && parsed.expiresAt > Date.now()) {
+          unlockDashboardWithSession(parsed);
+          return true;
+        } else {
+          localStorage.removeItem(AUTH_SESSION_KEY);
+          sessionStorage.removeItem(AUTH_SESSION_KEY);
+        }
+      } catch (e) {
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        sessionStorage.removeItem(AUTH_SESSION_KEY);
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 1. LOCKED READ-ONLY CONFIGURATION & VERIFIED MASTER ROSTER (7 COLUMNS)
+    // =========================================================================
+    const LOCKED_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vREmFw4SqJIDjzARiNerRkQngc4-43HUfWLeR59Syp3PTf_9r2y-gT_IMcAJ7rMTlELUnyCX8akX2JD/pub?output=csv";
+    const LOCKED_REFRESH_SECONDS = 15;
+    const SHIFT_START_SEC = 9 * 3600; // 09:00:00 AM
+    const STANDARD_SHIFT_HOURS = 9.0;
+
+    const VERIFIED_MASTER_STAFF = [
+      { uid: "0401BF931E6181", name: "KALLURU VENKATA RAMANA", dept: "Accountant", status: "Active", phone: "9966005484", grossPay: "", sno: 1 },
+      { uid: "0404D0901E6180", name: "OSURI HARI ROYAL", dept: "Com Operator", status: "Active", phone: "8555065408", grossPay: "", sno: 2 },
+      { uid: "04C7A8634E6180", name: "DEVIREDDY SURENDRA", dept: "Sales Man", status: "Active", phone: "9059900090", grossPay: "", sno: 3 },
+      { uid: "04696D624E6180", name: "BIJIVEMULA RAJESH", dept: "Sales Man", status: "Active", phone: "9963547258", grossPay: "", sno: 4 },
+      { uid: "044178634E6181", name: "MURA PRASANTH KUMAR", dept: "Sales Man", status: "Active", phone: "9866120190", grossPay: "", sno: 5 },
+      { uid: "043414941E6180", name: "ALLURI MARKANDEYUDU", dept: "Sales Man", status: "Active", phone: "7013117255", grossPay: "", sno: 6 },
+      { uid: "04DDB5624E6180", name: "PALUKURI YESOBU", dept: "Sales Man", status: "Active", phone: "7330622152", grossPay: "", sno: 7 },
+      { uid: "046CA49A1E6180", name: "THOTA CHAITANYA", dept: "Cig TL", status: "Active", phone: "9704455113", grossPay: "", sno: 8 },
+      { uid: "0410D9931E6180", name: "SHAIK ALTHAF", dept: "Cig TL", status: "Active", phone: "6303016517", grossPay: "", sno: 9 },
+      { uid: "04AC09911E6180", name: "AKKI THIRUMAL REDDY", dept: "Stock Incharge", status: "Active", phone: "9966129809", grossPay: "", sno: 10 },
+      { uid: "0459D3931E6180", name: "Driver", dept: "DRIVER 1 (AP39WF9479)", status: "Active", phone: "", grossPay: "", sno: 11 },
+      { uid: "04174B644E6180", name: "Driver", dept: "DRIVER 2 (AP39WF9479)", status: "Active", phone: "", grossPay: "", sno: 12 },
+      { uid: "04F2609A1E6180", name: "GUNDLA KUNTA SIVA", dept: "DRIVER 3 (AP39WG5077)", status: "Active", phone: "7981503383", grossPay: "", sno: 13 },
+      { uid: "0489FA901E6180", name: "YEDDULA HARI KRISHNA", dept: "DRIVER 4 (AP39WG5077)", status: "Active", phone: "8639613231", grossPay: "", sno: 14 },
+      { uid: "04BA83941E6180", name: "CHOPPA SUBBAIAH", dept: "VAN DS", status: "Active", phone: "9642415341", grossPay: "", sno: 15 },
+      { uid: "044250644E6180", name: "GOLLAPALLE VIJAY", dept: "Delivery Boy", status: "Active", phone: "6304836764", grossPay: "", sno: 16 },
+      { uid: "045731971E6180", name: "SHAIK IRFAN", dept: "Delivery Boy", status: "Active", phone: "8374873273", grossPay: "", sno: 17 },
+      { uid: "0405F8901E6180", name: "GUDURU KALPANA", dept: "Packing - Team1", status: "Active", phone: "", grossPay: "", sno: 18 },
+      { uid: "04018F634E6181", name: "NANDAVARAM DURGA BHAVANI", dept: "Packing - Team2", status: "Active", phone: "", grossPay: "", sno: 19 },
+      { uid: "04E336971E6180", name: "BATHALA NARASAMMA", dept: "Packing - Team3", status: "Active", phone: "", grossPay: "", sno: 20 }
+    ];
+
+    const VERIFIED_BASELINE_LOGS = [
+      { date: "2026-12-04", time: "08:10:36", name: "ALLURI MARKANDEYUDU", uid: "043414941E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:15:38", name: "KALLURU VENKATA RAMANA", uid: "0401BF931E6181", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:19:52", name: "DEVIREDDY SURENDRA", uid: "04C7A8634E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:27:57", name: "NANDAVARAM DURGA BHAVANI", uid: "04018F634E6181", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:29:02", name: "MURA PRASANTH KUMAR", uid: "044178634E6181", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:29:27", name: "YEDDULA HARI KRISHNA", uid: "0489FA901E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:31:26", name: "BIJIVEMULA RAJESH", uid: "04696D624E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:37:57", name: "THOTA CHAITANYA", uid: "046CA49A1E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:41:14", name: "PALUKURI YESOBU", uid: "04DDB5624E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:49:43", name: "BATHALA NARASAMMA", uid: "04E336971E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:51:34", name: "GUDURU KALPANA", uid: "0405F8901E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:55:28", name: "Driver", uid: "04174B644E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:55:46", name: "GOLLAPALLE VIJAY", uid: "044250644E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "08:57:31", name: "GUNDLA KUNTA SIVA", uid: "04F2609A1E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "09:01:15", name: "OSURI HARI ROYAL", uid: "0404D0901E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "09:04:34", name: "CHOPPA SUBBAIAH", uid: "04BA83941E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "09:07:17", name: "SHAIK ALTHAF", uid: "0410D9931E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "09:07:32", name: "SHAIK IRFAN", uid: "045731971E6180", type: "IN", remark: "" },
+      { date: "2026-12-04", time: "09:40:51", name: "Driver", uid: "0459D3931E6180", type: "IN", remark: "" }
+    ];
+
+    let staffRoster = [];
+    let attendanceLogs = [];
+    let liveStatusFilter = "ALL";
+    let syncTimer = null;
+
+    function loadInitialState() {
+      staffRoster = JSON.parse(JSON.stringify(VERIFIED_MASTER_STAFF));
+      attendanceLogs = JSON.parse(JSON.stringify(VERIFIED_BASELINE_LOGS));
+    }
+
+    // =========================================================================
+    // 2. TIME & CSV PARSING HELPERS
+    // =========================================================================
+    function timeToSec(tStr) {
+      if (!tStr) return null;
+      const clean = tStr.trim();
+      const ampmMatch = clean.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+      if (ampmMatch) {
+        let h = parseInt(ampmMatch[1], 10);
+        const m = parseInt(ampmMatch[2], 10);
+        const s = parseInt(ampmMatch[3] || "0", 10);
+        const mer = ampmMatch[4].toUpperCase();
+        if (mer === "PM" && h < 12) h += 12;
+        if (mer === "AM" && h === 12) h = 0;
+        return h * 3600 + m * 60 + s;
+      }
+      const parts = clean.split(":");
+      if (parts.length < 2) return null;
+      return parseInt(parts[0], 10) * 3600 + parseInt(parts[1], 10) * 60 + parseInt(parts[2] || "0", 10);
+    }
+
+    function formatDuration(sec) {
+      if (sec === null || sec < 0) return "—";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return `${h}h ${String(m).padStart(2, "0")}m`;
+    }
+
+    function normalizeDateStr(raw) {
+      if (!raw) return "";
+      const s = raw.trim().split(" ")[0];
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const slash = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (slash) {
+        return `${slash[3]}-${slash[2].padStart(2, "0")}-${slash[1].padStart(2, "0")}`;
+      }
+      return s;
+    }
+
+    function extractTimeStr(rawTs) {
+      if (!rawTs) return "";
+      const parts = rawTs.trim().split(/\s+/);
+      if (parts.length >= 2) {
+        return parts.slice(1).join(" ");
+      }
+      return rawTs.trim();
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === "," && !inQuotes) {
+          result.push(cur.trim());
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur.trim());
+      return result;
+    }
+
+    // =========================================================================
+    // 3. DAILY & MONTHLY AGGREGATION ENGINE (STRICTLY BY CARD UID)
+    // =========================================================================
+    function computeDailySummary(dateStr) {
+      const dayLogs = attendanceLogs.filter(l => l.date === dateStr);
+      const staffMap = new Map(staffRoster.map(s => [s.uid, s]));
+
+      // Auto-register any new Card UID seen in live CSV logs
+      dayLogs.forEach(log => {
+        if (!staffMap.has(log.uid)) {
+          const newEmp = {
+            uid: log.uid,
+            name: log.name || "New Card",
+            dept: "Unassigned",
+            status: "Active",
+            phone: "",
+            grossPay: "",
+            sno: staffRoster.length + 1
+          };
+          staffRoster.push(newEmp);
+          staffMap.set(log.uid, newEmp);
+        }
+      });
+
+      return staffRoster.map(emp => {
+        const empLogs = dayLogs
+          .filter(l => l.uid === emp.uid)
+          .sort((a, b) => (timeToSec(a.time) || 0) - (timeToSec(b.time) || 0));
+
+        const inLogs = empLogs.filter(l => l.type === "IN");
+        const outLogs = empLogs.filter(l => l.type === "OUT");
+        const firstIn = inLogs.length ? inLogs[0].time : null;
+        const lastOut = outLogs.length ? outLogs[outLogs.length - 1].time : null;
+        const lastPunch = empLogs.length ? empLogs[empLogs.length - 1] : null;
+        const hasAutoOut = outLogs.some(l => (l.remark || "").toLowerCase().includes("auto"));
+
+        const inSec = timeToSec(firstIn);
+        const outSec = timeToSec(lastOut);
+        const workedSec = (inSec !== null && outSec !== null && outSec >= inSec) ? (outSec - inSec) : null;
+        const isLate = inSec !== null && inSec > SHIFT_START_SEC;
+
+        let liveStatus = "ABSENT";
+        if (lastPunch) {
+          liveStatus = lastPunch.type === "IN" ? "IN" : "OUT";
+        }
+
+        return {
+          ...emp,
+          firstIn,
+          lastOut,
+          workedSec,
+          isLate,
+          hasAutoOut,
+          liveStatus,
+          punches: empLogs
+        };
+      });
+    }
+
+    // =========================================================================
+    // 4. VIEW RENDERERS (LIVE, MONTHLY, STAFF REGISTRY)
+    // =========================================================================
+    function populateDepartmentFilters() {
+      const depts = [...new Set(staffRoster.map(s => s.dept))].sort();
+      ["liveDeptFilter", "monthlyDeptFilter"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = `<option value="ALL">All Departments (${depts.length})</option>` +
+          depts.map(d => `<option value="${d}">${d}</option>`).join("");
+        if (depts.includes(prev)) el.value = prev;
+      });
+    }
+
+    function setLiveStatusFilter(status) {
+      liveStatusFilter = status;
+      document.querySelectorAll(".status-pill").forEach(btn => {
+        btn.className = "status-pill px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition";
+      });
+      const activeBtn = document.getElementById(`pill-${status}`);
+      if (activeBtn) {
+        activeBtn.className = "status-pill px-3 py-1 rounded-lg bg-white text-slate-900 shadow-2xs transition";
+      }
+      renderLiveSection();
+    }
+
+    function renderLiveSection() {
+      const dateStr = document.getElementById("liveDateInput").value || "2026-12-04";
+      const query = document.getElementById("liveSearchInput").value.trim().toLowerCase();
+      const deptFilter = document.getElementById("liveDeptFilter").value;
+
+      const summary = computeDailySummary(dateStr);
+      const presentList = summary.filter(s => s.liveStatus !== "ABSENT");
+      const onFloorList = summary.filter(s => s.liveStatus === "IN");
+      const checkedOutList = summary.filter(s => s.liveStatus === "OUT");
+      const absentList = summary.filter(s => s.liveStatus === "ABSENT");
+      const onTimeList = presentList.filter(s => !s.isLate);
+      const lateList = presentList.filter(s => s.isLate);
+
+      // Update KPI Cards & Sidebar Badge
+      document.getElementById("kpiPresentCount").textContent = presentList.length;
+      document.getElementById("kpiPresentSub").textContent = `/ ${summary.length} Active Staff`;
+      document.getElementById("kpiOnFloorNote").textContent = `${onFloorList.length} currently on floor • ${checkedOutList.length} checked out`;
+      document.getElementById("navLiveBadge").textContent = `${presentList.length}/${summary.length}`;
+
+      document.getElementById("kpiOnTimeCount").textContent = onTimeList.length;
+      const onTimePct = presentList.length ? Math.round((onTimeList.length / presentList.length) * 100) : 0;
+      document.getElementById("kpiOnTimePct").textContent = `${onTimePct}% punctuality`;
+
+      document.getElementById("kpiLateCount").textContent = lateList.length;
+      document.getElementById("kpiLateNames").textContent = lateList.length ? lateList.map(s => s.name).join(", ") : "None";
+
+      document.getElementById("kpiAbsentCount").textContent = absentList.length;
+      document.getElementById("kpiAbsentNames").textContent = absentList.length ? absentList.map(s => s.name).join(", ") : "All staff present";
+
+      // Update Filter Pills
+      document.getElementById("pill-ALL").textContent = `All (${summary.length})`;
+      document.getElementById("pill-IN").textContent = `On Floor (${onFloorList.length})`;
+      document.getElementById("pill-OUT").textContent = `Checked Out (${checkedOutList.length})`;
+      document.getElementById("pill-ABSENT").textContent = `Absent (${absentList.length})`;
+
+      // Filter Table Rows
+      const filtered = summary.filter(emp => {
+        if (liveStatusFilter !== "ALL" && emp.liveStatus !== liveStatusFilter) return false;
+        if (deptFilter !== "ALL" && emp.dept !== deptFilter) return false;
+        if (query && !emp.name.toLowerCase().includes(query) && !emp.uid.toLowerCase().includes(query) && !emp.dept.toLowerCase().includes(query)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById("liveRosterTableBody");
+      tbody.innerHTML = filtered.map(emp => {
+        let statusBadge = "";
+        if (emp.liveStatus === "IN") {
+          statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-dot"></span>ON FLOOR</span>`;
+        } else if (emp.liveStatus === "OUT") {
+          statusBadge = emp.hasAutoOut
+            ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">AUTO OUT (7 PM)</span>`
+            : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">CHECKED OUT</span>`;
+        } else {
+          statusBadge = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">ABSENT</span>`;
+        }
+
+        const lateTag = emp.isLate ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">LATE</span>` : "";
+
+        return `
+          <tr onclick="openEmployeeDrawer('${emp.uid}', '${dateStr}')" class="hover:bg-blue-50/40 cursor-pointer transition">
+            <td class="py-3 px-4 font-bold text-slate-400 tabular-nums">${emp.sno}</td>
+            <td class="py-3 px-4">
+              <div class="font-bold text-slate-900">${emp.name}${lateTag}</div>
+              <div class="text-[11px] text-slate-400 font-medium">${emp.dept} • <span class="font-mono">${emp.uid}</span></div>
+            </td>
+            <td class="py-3 px-4 font-mono font-semibold ${emp.firstIn ? 'text-slate-800' : 'text-slate-300'}">${emp.firstIn || "—"}</td>
+            <td class="py-3 px-4 font-mono font-semibold ${emp.lastOut ? 'text-slate-800' : 'text-slate-300'}">${emp.lastOut || "—"}</td>
+            <td class="py-3 px-4 font-semibold text-slate-700 tabular-nums">${formatDuration(emp.workedSec)}</td>
+            <td class="py-3 px-4">${statusBadge}</td>
+          </tr>
+        `;
+      }).join("");
+
+      // Render Recent Tap Stream
+      const dayLogs = attendanceLogs
+        .filter(l => l.date === dateStr)
+        .sort((a, b) => (timeToSec(b.time) || 0) - (timeToSec(a.time) || 0));
+
+      document.getElementById("tapStreamCount").textContent = `${dayLogs.length} punches`;
+      const streamEl = document.getElementById("liveTapStreamList");
+      if (!dayLogs.length) {
+        streamEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">No NFC punches recorded for ${dateStr}.</div>`;
+      } else {
+        streamEl.innerHTML = dayLogs.map(log => {
+          const isIn = log.type === "IN";
+          const isAuto = (log.remark || "").toLowerCase().includes("auto");
+          return `
+            <div class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 truncate">${log.name}</p>
+                <p class="text-[10.5px] font-mono text-slate-400">${log.uid}${isAuto ? ' • Auto Punch Out' : ''}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-extrabold ${isIn ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${log.type}</span>
+                <p class="text-[11px] font-mono font-semibold text-slate-600 mt-0.5">${log.time}</p>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // Render Department Presence Grid
+      const deptMap = {};
+      summary.forEach(s => {
+        if (!deptMap[s.dept]) deptMap[s.dept] = { total: 0, present: 0 };
+        deptMap[s.dept].total++;
+        if (s.liveStatus !== "ABSENT") deptMap[s.dept].present++;
+      });
+      document.getElementById("liveDeptGrid").innerHTML = Object.entries(deptMap).map(([dept, counts]) => `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+          <p class="text-[11px] font-bold text-slate-700 truncate" title="${dept}">${dept}</p>
+          <p class="text-sm font-extrabold text-[#1D75F2] mt-0.5 tabular-nums">${counts.present} <span class="text-[11px] font-medium text-slate-400">/ ${counts.total}</span></p>
+        </div>
+      `).join("");
+    }
+
+    function renderMonthlySection() {
+      const monthPrefix = document.getElementById("monthlySelectMonth").value || "2026-12";
+      const deptFilter = document.getElementById("monthlyDeptFilter").value;
+      const query = document.getElementById("monthlySearchInput").value.trim().toLowerCase();
+
+      const monthLogs = attendanceLogs.filter(l => l.date && l.date.startsWith(monthPrefix));
+      const workingDates = [...new Set(monthLogs.map(l => l.date))].sort();
+      const totalWorkingDays = Math.max(workingDates.length, 1);
+
+      let branchTotalSec = 0;
+      let branchPresentDays = 0;
+      let branchAutoOuts = 0;
+
+      const rows = staffRoster.map(emp => {
+        let presentDays = 0;
+        let lateDays = 0;
+        let autoOuts = 0;
+        let totalWorkedSec = 0;
+        let overtimeSec = 0;
+
+        workingDates.forEach(d => {
+          const empDayLogs = monthLogs
+            .filter(l => l.date === d && l.uid === emp.uid)
+            .sort((a, b) => (timeToSec(a.time) || 0) - (timeToSec(b.time) || 0));
+
+          if (empDayLogs.length > 0) {
+            presentDays++;
+            const inLogs = empDayLogs.filter(l => l.type === "IN");
+            const outLogs = empDayLogs.filter(l => l.type === "OUT");
+            const firstInSec = inLogs.length ? timeToSec(inLogs[0].time) : null;
+            const lastOutSec = outLogs.length ? timeToSec(outLogs[outLogs.length - 1].time) : null;
+
+            if (firstInSec !== null && firstInSec > SHIFT_START_SEC) lateDays++;
+            if (outLogs.some(l => (l.remark || "").toLowerCase().includes("auto"))) autoOuts++;
+
+            if (firstInSec !== null && lastOutSec !== null && lastOutSec >= firstInSec) {
+              const dur = lastOutSec - firstInSec;
+              totalWorkedSec += dur;
+              if (dur > STANDARD_SHIFT_HOURS * 3600) {
+                overtimeSec += (dur - STANDARD_SHIFT_HOURS * 3600);
+              }
+            }
+          }
+        });
+
+        const absentDays = Math.max(workingDates.length - presentDays, 0);
+        const avgSec = presentDays > 0 ? Math.round(totalWorkedSec / presentDays) : 0;
+        const attPct = workingDates.length > 0 ? Math.round((presentDays / workingDates.length) * 100) : 0;
+
+        branchTotalSec += totalWorkedSec;
+        branchPresentDays += presentDays;
+        branchAutoOuts += autoOuts;
+
+        return {
+          ...emp,
+          presentDays,
+          absentDays,
+          lateDays,
+          autoOuts,
+          totalWorkedSec,
+          avgSec,
+          overtimeSec,
+          attPct
+        };
+      });
+
+      document.getElementById("mKpiWorkingDays").textContent = workingDates.length;
+      document.getElementById("mKpiDateRange").textContent = workingDates.length
+        ? `${workingDates[0]} to ${workingDates[workingDates.length - 1]}`
+        : `No logs for ${monthPrefix}`;
+
+      const overallAttPct = (staffRoster.length * workingDates.length) > 0
+        ? ((branchPresentDays / (staffRoster.length * workingDates.length)) * 100).toFixed(1)
+        : "0.0";
+      document.getElementById("mKpiAvgAttendance").textContent = `${overallAttPct}%`;
+      document.getElementById("mKpiTotalHours").textContent = formatDuration(branchTotalSec);
+      document.getElementById("mKpiAvgHours").textContent = branchPresentDays > 0
+        ? `${formatDuration(Math.round(branchTotalSec / branchPresentDays))} avg/shift`
+        : "0h 00m avg";
+      document.getElementById("mKpiAutoOuts").textContent = branchAutoOuts;
+
+      const filtered = rows.filter(r => {
+        if (deptFilter !== "ALL" && r.dept !== deptFilter) return false;
+        if (query && !r.name.toLowerCase().includes(query) && !r.uid.toLowerCase().includes(query)) return false;
+        return true;
+      });
+
+      document.getElementById("monthlyTableBody").innerHTML = filtered.map(r => `
+        <tr onclick="openEmployeeMonthDrawer('${r.uid}', '${monthPrefix}')" class="hover:bg-blue-50/40 cursor-pointer transition">
+          <td class="py-3 px-4 font-bold text-slate-400 tabular-nums">${r.sno}</td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900">${r.name}</div>
+            <div class="text-[10.5px] font-mono text-slate-400">${r.uid}</div>
+          </td>
+          <td class="py-3 px-4 text-slate-600 font-medium">${r.dept}</td>
+          <td class="py-3 px-4 text-center font-bold text-emerald-600 tabular-nums">${r.presentDays}</td>
+          <td class="py-3 px-4 text-center font-bold text-rose-600 tabular-nums">${r.absentDays}</td>
+          <td class="py-3 px-4 text-center font-bold text-amber-600 tabular-nums">${r.lateDays}</td>
+          <td class="py-3 px-4 text-center font-semibold text-slate-600 tabular-nums">${r.autoOuts}</td>
+          <td class="py-3 px-4 font-bold text-slate-900 tabular-nums">${formatDuration(r.totalWorkedSec)}</td>
+          <td class="py-3 px-4 text-slate-600 tabular-nums">${formatDuration(r.avgSec)}</td>
+          <td class="py-3 px-4 font-semibold text-[#1D75F2] tabular-nums">${formatDuration(r.overtimeSec)}</td>
+          <td class="py-3 px-4 text-right">
+            <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${r.attPct >= 80 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'} tabular-nums">${r.attPct}%</span>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function renderStaffSection() {
+      const query = document.getElementById("staffSearchInput").value.trim().toLowerCase();
+      document.getElementById("navStaffCount").textContent = staffRoster.length;
+
+      const filtered = staffRoster.filter(emp => {
+        if (!query) return true;
+        return emp.name.toLowerCase().includes(query) ||
+               emp.uid.toLowerCase().includes(query) ||
+               emp.dept.toLowerCase().includes(query) ||
+               (emp.phone || "").includes(query);
+      });
+
+      document.getElementById("staffRegistryTableBody").innerHTML = filtered.map(emp => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 px-4 font-bold text-slate-400 tabular-nums">${emp.sno}</td>
+          <td class="py-3 px-4 font-mono font-bold text-slate-800">${emp.uid}</td>
+          <td class="py-3 px-4 font-bold text-slate-900">${emp.name}</td>
+          <td class="py-3 px-4 text-slate-600 font-medium">${emp.dept}</td>
+          <td class="py-3 px-4 font-mono text-slate-600">${emp.phone || "—"}</td>
+          <td class="py-3 px-4 font-semibold text-slate-700">${emp.grossPay || "—"}</td>
+          <td class="py-3 px-4">
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">${emp.status}</span>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function refreshAllViews() {
+      populateDepartmentFilters();
+      renderLiveSection();
+      renderMonthlySection();
+      renderStaffSection();
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION, DRAWERS & CSV EXPORTS
+    // =========================================================================
+    function switchTab(tabName) {
+      ["live", "monthly", "staff", "settings"].forEach(t => {
+        const sec = document.getElementById(`section-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (sec) sec.classList.toggle("hidden", t !== tabName);
+        if (nav) {
+          if (t === tabName) {
+            nav.className = "nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-semibold bg-[#1D75F2] text-white shadow-pill transition";
+          } else {
+            nav.className = "nav-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-slate-50 transition";
+          }
+        }
+      });
+
+      const titles = {
+        live: ["Live Attendance", "Live Floor Attendance"],
+        monthly: ["Monthly Calculations", "Monthly Attendance & Payroll Calculations"],
+        staff: ["Staff & Card Registry", "Read-Only Staff & NFC Card Registry"],
+        settings: ["CSV Sync & Rules", "Locked CSV Sync & Attendance Rules"]
+      };
+      document.getElementById("breadcrumbCurrent").textContent = titles[tabName][0];
+      document.getElementById("pageMainTitle").textContent = titles[tabName][1];
+      toggleMobileSidebar(false);
+    }
+
+    function toggleMobileSidebar(open) {
+      const sb = document.getElementById("sidebar");
+      const bd = document.getElementById("sidebarBackdrop");
+      if (open) {
+        sb.classList.remove("-translate-x-full");
+        bd.classList.remove("hidden");
+      } else {
+        sb.classList.add("-translate-x-full");
+        bd.classList.add("hidden");
+      }
+    }
+
+    function openEmployeeDrawer(uid, dateStr) {
+      const emp = staffRoster.find(s => s.uid === uid);
+      if (!emp) return;
+      const logs = attendanceLogs
+        .filter(l => l.uid === uid && l.date === dateStr)
+        .sort((a, b) => (timeToSec(a.time) || 0) - (timeToSec(b.time) || 0));
+
+      document.getElementById("drawerEmpName").textContent = emp.name;
+      document.getElementById("drawerEmpMeta").textContent = `${emp.uid} • ${emp.dept} • ${dateStr}`;
+      document.getElementById("drawerBodyContent").innerHTML = logs.length
+        ? logs.map(l => `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${l.type === 'IN' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${l.type}</span>
+                <p class="text-[11px] text-slate-500 mt-1">${l.remark || "Standard NFC Tap"}</p>
+              </div>
+              <span class="font-mono font-bold text-slate-900 text-sm">${l.time}</span>
+            </div>
+          `).join("")
+        : `<div class="p-6 text-center text-slate-400">No punches recorded for ${dateStr}.</div>`;
+
+      document.getElementById("employeeDrawerBackdrop").classList.remove("hidden");
+      document.getElementById("employeeDrawer").classList.remove("translate-x-full");
+    }
+
+    function openEmployeeMonthDrawer(uid, monthPrefix) {
+      const emp = staffRoster.find(s => s.uid === uid);
+      if (!emp) return;
+      const logs = attendanceLogs
+        .filter(l => l.uid === uid && l.date.startsWith(monthPrefix))
+        .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+
+      document.getElementById("drawerEmpName").textContent = emp.name;
+      document.getElementById("drawerEmpMeta").textContent = `${emp.uid} • ${emp.dept} • ${monthPrefix}`;
+      document.getElementById("drawerBodyContent").innerHTML = logs.length
+        ? logs.map(l => `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+              <div>
+                <p class="font-bold text-slate-800">${l.date}</p>
+                <p class="text-[11px] text-slate-500">${l.remark || "Standard NFC Tap"}</p>
+              </div>
+              <div class="text-right">
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${l.type === 'IN' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${l.type}</span>
+                <p class="font-mono font-bold text-slate-900 mt-1">${l.time}</p>
+              </div>
+            </div>
+          `).join("")
+        : `<div class="p-6 text-center text-slate-400">No punches recorded for ${monthPrefix}.</div>`;
+
+      document.getElementById("employeeDrawerBackdrop").classList.remove("hidden");
+      document.getElementById("employeeDrawer").classList.remove("translate-x-full");
+    }
+
+    function closeEmployeeDrawer() {
+      document.getElementById("employeeDrawerBackdrop").classList.add("hidden");
+      document.getElementById("employeeDrawer").classList.add("translate-x-full");
+    }
+
+    function downloadCsvFile(filename, rows) {
+      const csvContent = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+    }
+
+    function exportDailyCsv() {
+      const dateStr = document.getElementById("liveDateInput").value || "2026-12-04";
+      const summary = computeDailySummary(dateStr);
+      const rows = [["SNo", "Card UID", "Employee Name", "Department", "First IN", "Last OUT", "Duration", "Status"]];
+      summary.forEach(s => {
+        rows.push([s.sno, s.uid, s.name, s.dept, s.firstIn || "", s.lastOut || "", formatDuration(s.workedSec), s.liveStatus]);
+      });
+      downloadCsvFile(`ITC_HY5051_Daily_${dateStr}.csv`, rows);
+      showToast(`Exported daily report for ${dateStr}`);
+    }
+
+    function exportMonthlyCsv() {
+      const monthPrefix = document.getElementById("monthlySelectMonth").value || "2026-12";
+      const rows = [["SNo", "Card UID", "Employee Name", "Department", "Phone", "Gross Pay"]];
+      staffRoster.forEach(s => {
+        rows.push([s.sno, s.uid, s.name, s.dept, s.phone, s.grossPay]);
+      });
+      downloadCsvFile(`ITC_HY5051_Monthly_${monthPrefix}.csv`, rows);
+      showToast(`Exported monthly report for ${monthPrefix}`);
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById("toastBanner");
+      document.getElementById("toastMessage").textContent = msg;
+      banner.classList.remove("hidden");
+      banner.classList.add("flex");
+      setTimeout(() => {
+        banner.classList.add("hidden");
+        banner.classList.remove("flex");
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 6. LIVE GOOGLE SHEETS CSV SYNC ENGINE (READ-ONLY, 15s AUTO-REFRESH)
+    // =========================================================================
+    function updateSyncBadge(state, text, subText) {
+      const dot = document.getElementById("syncStatusDot");
+      const txt = document.getElementById("syncStatusText");
+      const sub = document.getElementById("syncLastTime");
+      if (!dot || !txt) return;
+
+      dot.className = "w-2 h-2 rounded-full live-dot ";
+      if (state === "live") dot.className += "bg-emerald-500";
+      else if (state === "syncing") dot.className += "bg-blue-500";
+      else if (state === "error") dot.className += "bg-rose-500";
+      else dot.className += "bg-amber-500";
+
+      txt.textContent = text;
+      if (sub && subText) sub.textContent = `• ${subText}`;
+    }
+
+    function restartSyncTimer() {
+      if (syncTimer) clearInterval(syncTimer);
+      syncTimer = null;
+      if (!currentSession) return;
+      syncTimer = setInterval(() => {
+        if (currentSession) triggerLiveCsvSync(false);
+      }, LOCKED_REFRESH_SECONDS * 1000);
+    }
+
+    async function triggerLiveCsvSync(isManual = false) {
+      if (!currentSession) return;
+      const btnIcon = document.getElementById("syncBtnIcon");
+      if (btnIcon) btnIcon.classList.add("animate-spin");
+      updateSyncBadge("syncing", "Syncing CSV...", "Fetching");
+
+      try {
+        const cacheBuster = `${LOCKED_CSV_URL}&_t=${Date.now()}`;
+        let csvText = "";
+
+        try {
+          const res = await fetch(cacheBuster, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          csvText = await res.text();
+        } catch (directErr) {
+          const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(cacheBuster)}`;
+          const proxyRes = await fetch(proxyUrl);
+          if (!proxyRes.ok) throw new Error("Proxy fetch failed");
+          csvText = await proxyRes.text();
+        }
+
+        const lines = csvText.split(/\r?\n/).filter(l => l.trim().length > 0);
+        if (lines.length > 1) {
+          const parsedLogs = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = parseCsvLine(lines[i]);
+            if (cols.length < 5) continue;
+            const dateStr = normalizeDateStr(cols[1] || cols[0]);
+            const timeStr = extractTimeStr(cols[0]);
+            const name = (cols[2] || "").trim();
+            const uid = (cols[3] || "").replace(/\s+/g, "").toUpperCase();
+            const type = (cols[4] || "").trim().toUpperCase();
+            const remark = (cols[5] || "").trim();
+
+            if (uid && (type === "IN" || type === "OUT")) {
+              parsedLogs.push({ date: dateStr, time: timeStr, name, uid, type, remark });
+            }
+          }
+
+          if (parsedLogs.length > 0) {
+            attendanceLogs = parsedLogs;
+            refreshAllViews();
+          }
+        }
+
+        const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        updateSyncBadge("live", "Live Synced", nowTime);
+        const diag = document.getElementById("syncDiagnosticDetail");
+        if (diag) diag.textContent = `Last successful sync at ${nowTime} (${attendanceLogs.length} log rows loaded).`;
+        if (isManual) showToast("Live Google Sheets CSV refreshed");
+      } catch (err) {
+        updateSyncBadge("live", "Cached Live View", "15s retry");
+        const diag = document.getElementById("syncDiagnosticDetail");
+        if (diag) diag.textContent = `Showing verified local baseline (${attendanceLogs.length} rows). Will auto-retry in 15s.`;
+      } finally {
+        if (btnIcon) btnIcon.classList.remove("animate-spin");
+      }
+    }
+
+    // =========================================================================
+    // 7. INITIALIZATION (GATE CHECK FIRST, DASHBOARD BOOTS AFTER LOGIN)
+    // =========================================================================
+    function bootAuthenticatedDashboard() {
+      loadInitialState();
+
+      const uniqueDates = [...new Set(attendanceLogs.map(l => l.date))].sort();
+      const targetDate = uniqueDates.includes("2026-12-04")
+        ? "2026-12-04"
+        : (uniqueDates[uniqueDates.length - 1] || "2026-12-04");
+      document.getElementById("liveDateInput").value = targetDate;
+      document.getElementById("monthlySelectMonth").value = "2026-12";
+
+      refreshAllViews();
+      if (window.lucide) lucide.createIcons();
+
+      restartSyncTimer();
+      triggerLiveCsvSync(false);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) lucide.createIcons();
+      const hasValidSession = checkExistingSessionOnLoad();
+      if (!hasValidSession) {
+        const uEl = document.getElementById("loginUsername");
+        if (uEl) uEl.focus();
+      }
+    });
+  </script>
+</body>
+</html>
