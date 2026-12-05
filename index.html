@@ -699,7 +699,7 @@
                 </div>
                 <div class="py-3 flex items-center justify-between">
                   <span class="font-semibold text-slate-600">Missed OUT Auto-Closing</span>
-                  <span class="font-bold text-amber-700">20:00:00 (Triggered at 11:55 PM)</span>
+                  <span class="font-bold text-amber-700">19:00:00 (Triggered at 11:55 PM)</span>
                 </div>
                 <div class="py-3 flex items-center justify-between">
                   <span class="font-semibold text-slate-600">Offline ISP Flash Queue</span>
@@ -1439,20 +1439,20 @@
       });
     }
 
-    function setLiveStatusFilter(status) {
-      liveStatusFilter = status;
-      document.querySelectorAll(".status-pill").forEach(btn => {
-        btn.className = "status-pill px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition";
-      });
-      const activeBtn = document.getElementById(`pill-${status}`);
-      if (activeBtn) {
-        activeBtn.className = "status-pill px-3 py-1 rounded-lg bg-white text-slate-900 shadow-2xs transition";
-      }
-      renderLiveSection();
+    function getLocalTodayStr() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getLocalCurrentMonthStr() {
+      return getLocalTodayStr().slice(0, 7);
     }
 
     function renderLiveSection() {
-      const dateStr = document.getElementById("liveDateInput").value || "2026-12-04";
+      const dateStr = document.getElementById("liveDateInput").value || getLocalTodayStr();
       const query = document.getElementById("liveSearchInput").value.trim().toLowerCase();
       const deptFilter = document.getElementById("liveDeptFilter").value;
 
@@ -1568,7 +1568,7 @@
     }
 
     function renderMonthlySection() {
-      const monthPrefix = document.getElementById("monthlySelectMonth").value || "2026-12";
+      const monthPrefix = document.getElementById("monthlySelectMonth").value || getLocalCurrentMonthStr();
       const deptFilter = document.getElementById("monthlyDeptFilter").value;
       const query = document.getElementById("monthlySearchInput").value.trim().toLowerCase();
 
@@ -1818,7 +1818,7 @@
     }
 
     function exportDailyCsv() {
-      const dateStr = document.getElementById("liveDateInput").value || "2026-12-04";
+      const dateStr = document.getElementById("liveDateInput").value || getLocalTodayStr();
       const summary = computeDailySummary(dateStr);
       const rows = [["SNo", "Card UID", "Employee Name", "Department", "First IN", "Last OUT", "Duration", "Status"]];
       summary.forEach(s => {
@@ -1829,7 +1829,7 @@
     }
 
     function exportMonthlyCsv() {
-      const monthPrefix = document.getElementById("monthlySelectMonth").value || "2026-12";
+      const monthPrefix = document.getElementById("monthlySelectMonth").value || getLocalCurrentMonthStr();
       const monthLogs = attendanceLogs.filter(l => l.date && l.date.startsWith(monthPrefix));
       const workingDates = [...new Set(monthLogs.map(l => l.date))].sort();
 
@@ -2012,12 +2012,10 @@
     function bootAuthenticatedDashboard() {
       loadInitialState();
 
-      const uniqueDates = [...new Set(attendanceLogs.map(l => l.date))].sort();
-      const targetDate = uniqueDates.includes("2026-12-04")
-        ? "2026-12-04"
-        : (uniqueDates[uniqueDates.length - 1] || "2026-12-04");
-      document.getElementById("liveDateInput").value = targetDate;
-      document.getElementById("monthlySelectMonth").value = "2026-12";
+      const todayStr = getLocalTodayStr();
+      const currentMonthStr = getLocalCurrentMonthStr();
+      document.getElementById("liveDateInput").value = todayStr;
+      document.getElementById("monthlySelectMonth").value = currentMonthStr;
 
       refreshAllViews();
       if (window.lucide) lucide.createIcons();
